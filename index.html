@@ -71,15 +71,7 @@ function download(name,text){
   a.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
   a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
-const sample=['{
-  "city": "Theni",
-  "fare": 40,
-  "legacy": true
-}','{
-  "city": "Theni",
-  "fare": 45,
-  "currency": "INR"
-}'];
+const sample=[{city:'Theni',fare:40,legacy:true},{city:'Theni',fare:45,currency:'INR'}].map(x=>JSON.stringify(x,null,2));
 function Workspace(){
   const [inputs,setInputs]=useState(sample),[filter,setFilter]=useState('All'),[query,setQuery]=useState(''),[limit,setLimit]=useState(30);
   let rows=[],error='';
