@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JSON Drift</title>
+<style>
+:root{--ink:#18243e;--accent:#4945bf;--bg:#f2f4fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{width:min(1060px,92%);margin:auto;padding:28px 0}
+header,footer,.line{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #0002;padding-bottom:20px}
+header b{font-size:21px;letter-spacing:-.7px}
+header b:before{content:'◆';color:var(--accent);margin-right:10px}
+small,footer{font-size:13px}
+h1{font-size:clamp(34px,5vw,60px);line-height:1.12;letter-spacing:-.045em;margin:42px 0 12px}
+p{margin:0 0 22px}
+article{display:grid;grid-template-columns:1.15fr 1fr;gap:22px;margin:32px 0}
+section,aside{padding:clamp(18px,3vw,34px);border-radius:22px;background:white;box-shadow:0 5px 22px #00000007;min-width:0}
+aside{background:var(--ink);color:white}
+h2{font-size:21px;margin:0 0 18px}
+input,select,textarea,button{border:1px solid #0003;border-radius:10px;font:inherit;background:white;color:var(--ink);padding:11px;width:100%;min-width:0}
+button{cursor:pointer;background:var(--accent);color:white;font-weight:650;border:none;width:auto;padding:12px 18px}
+button:hover{filter:brightness(.9)}
+button:disabled{opacity:.5;cursor:default}
+button.alt{background:var(--bg);color:var(--ink)}
+label{display:block;font-size:14px;font-weight:600;margin-bottom:16px}
+label>*{margin-top:6px;font-weight:400;font-size:16px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+output{display:block;overflow-wrap:anywhere}
+strong{display:block;font-size:36px;line-height:1.25;margin:12px 0}
+footer{border-top:1px solid #0002;padding-top:18px}
+a{color:inherit}
+pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #edab32;outline-offset:2px}
+@media(max-width:750px){article{grid-template-columns:1fr}h1{margin-top:26px}main{padding:18px 0}article{margin:20px 0}}
+article{grid-template-columns:1fr 1fr;margin:20px 0}textarea,code{font:14px/1.6 monospace}textarea{resize:vertical;background:#111a30;color:#dceaff;padding:16px;tab-size:2}label{min-width:0}section{padding:22px}section+section{margin-top:16px}article section+section{margin:0}.item{padding:14px 0;border-bottom:1px solid #8885;overflow-wrap:anywhere}.item:last-child{border:0}.item button{font-size:13px;padding:6px 10px}.pill{font-size:12px;font-weight:bold;padding:5px 9px;border-radius:7px;background:#eceaff;color:#4033a7}.Added{background:#d8f5e6;color:#145336}.Removed{background:#ffdfdd;color:#912d26}.bad{color:#a12723;font-weight:600;margin:12px 0}.tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.tools input:not([type=checkbox]){flex:1;min-width:130px}.tools select{width:auto}input[type=checkbox]{width:auto;accent-color:var(--accent)}.tools label{margin:0;padding:5px 9px;background:var(--bg);border-radius:8px;overflow-wrap:anywhere}code{overflow-wrap:anywhere;white-space:pre-wrap}aside .alt{margin-top:20px}h1{margin-top:30px;font-size:clamp(30px,4.6vw,54px)}footer{margin-top:26px}.balance{color:#b4f4d8}p{overflow-wrap:anywhere}.pair>*{min-width:0}@media(max-width:750px){article{grid-template-columns:1fr}.pair{grid-template-columns:1fr}section{padding:16px}}
+</style></head><body>
+<div id="root">Loading JSON Drift… Connect to the internet to load React.</div>
+<script crossorigin src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+<script crossorigin src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script>
+'use strict';
+function compare(before,after){
+  const changes=[];
+  function walk(a,b,path,depth){
+    if(depth>150)throw Error('The nesting limit is 150 levels.');
+    if(a===b)return;
+    const type=x=>x===null?'null':Array.isArray(x)?'array':typeof x;
+    if(type(a)!==type(b)||a===null||typeof a!=='object'){
+      changes.push({kind:'Changed',path,before:a,after:b});return;
+    }
+    for(const key of new Set([...Object.keys(a),...Object.keys(b)])){
+      const next=path+'/'+key.replaceAll('~','~0').replaceAll('/','~1');
+      if(!Object.hasOwn(a,key))changes.push({kind:'Added',path:next,after:b[key]});
+      else if(!Object.hasOwn(b,key))changes.push({kind:'Removed',path:next,before:a[key]});
+      else walk(a[key],b[key],next,depth+1);
+    }
+  }
+  walk(before,after,'',0);return changes;
+}
+function parseInput(text,side){
+  if(text.length>500000)throw Error(side+' exceeds 500,000 characters.');
+  try{return JSON.parse(text,(k,v)=>{
+    if(typeof v==='number'&&(!Number.isFinite(v)||(Number.isInteger(v)&&!Number.isSafeInteger(v))))throw Error('Quote large numeric IDs to preserve precision.');
+    return v;
+  })}catch(e){throw Error(side+': '+e.message)}
+}
+const {createElement:h,useState}=React;
+const button=(label,onClick,alt=false,disabled=false)=>h('button',{type:'button',onClick,disabled,className:alt?'alt':''},label);
+function download(name,text){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
+  a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+}
+const sample=['{
+  "city": "Theni",
+  "fare": 40,
+  "legacy": true
+}','{
+  "city": "Theni",
+  "fare": 45,
+  "currency": "INR"
+}'];
+function Workspace(){
+  const [inputs,setInputs]=useState(sample),[filter,setFilter]=useState('All'),[query,setQuery]=useState(''),[limit,setLimit]=useState(30);
+  let rows=[],error='';
+  try{rows=compare(parseInput(inputs[0],'Before'),parseInput(inputs[1],'After'))}catch(e){error=e.message}
+  const visible=rows.filter(r=>(filter==='All'||filter===r.kind)&&r.path.toLowerCase().includes(query.toLowerCase()));
+  function replace(inputs){setInputs(inputs);setFilter('All');setQuery('');setLimit(30)}
+  function value(x){if(x===undefined)return '—';const s=JSON.stringify(x);return s.length>300?s.slice(0,300)+'…':s}
+  return h('div',null,
+    h('div',{className:'tools'},button('Load example',()=>replace(sample),true),button('Swap sides',()=>replace([...inputs].reverse()),true),button('Clear',()=>replace(['','']),true),button('Format JSON',()=>replace(inputs.map(x=>JSON.stringify(JSON.parse(x),null,2))),false,!!error)),
+    h('article',null,inputs.map((x,i)=>h('section',{key:i},h('label',null,i?'After':'Before',h('textarea',{rows:10,spellCheck:false,value:x,placeholder:'Paste JSON',onChange:e=>setInputs(inputs.map((v,j)=>i===j?e.target.value:v))}))))),
+    h('section',null,h('h2',{'aria-live':'polite'},error?'Check your JSON':rows.length?visible.length+' of '+rows.length+' changes':'No differences'),
+    error?h('p',{className:'bad'},error):h('div',null,
+      h('div',{className:'tools'},h('select',{'aria-label':'Change type',value:filter,onChange:e=>setFilter(e.target.value)},['All','Added','Removed','Changed'].map(k=>h('option',{key:k},k))),
+      h('input',{placeholder:'Filter by path','aria-label':'Filter by path',value:query,onChange:e=>setQuery(e.target.value)}),
+      button('Export filtered JSON',()=>download('changes.json',JSON.stringify(visible,null,2)),false,!visible.length)),
+      visible.slice(0,limit).map(r=>h('div',{className:'item',key:r.path},h('div',{className:'line'},h('code',null,r.path||'(root)'),h('span',{className:'pill '+r.kind},r.kind)),h('div',{className:'pair'},h('code',null,'Before  '+value(r.before)),h('code',null,'After  '+value(r.after))))),
+      visible.length>limit&&button('Show more',()=>setLimit(limit+30),true))),
+    h('small',null,'Arrays compare by index. Long values are shortened in the preview. Exports contain full values. Use redacted samples.'))
+}
+function App(){return h('main',null,
+  h('header',null,h('b',null,'JSON Drift'),h('small',null,'In-browser processing · No account')),
+  h('h1',null,'What changed in the API?'),
+  h('p',null,'Compare two JSON API responses in React. Filter changes, inspect JSON Pointer paths and export a change report.'),h(Workspace),
+  h('footer',null,'Built by Kalaiyarasu',h('a',{href:'https://github.com/kalai7788/json-drift'},'View source ↗')))}
+ReactDOM.createRoot(document.getElementById('root')).render(h(App));
+</script></body></html>
